@@ -1,0 +1,21 @@
+node_modules/
+.next/
+out/
+next-env.d.ts
+*.tsbuildinfo
+.DS_Store
+npm-debug.log*
+
+# Secretos: solo se suben los ejemplos
+.env*
+!.env.example
+.dev.vars*
+!.dev.vars.example
+
+# Cloudflare / OpenNext
+.open-next/
+.wrangler/
+
+# Playwright
+test-results/
+playwright-report/

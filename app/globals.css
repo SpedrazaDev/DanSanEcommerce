@@ -1,0 +1,24 @@
+@import "tailwindcss";
+
+/* Tokens mínimos de la portada. La base visual completa es la Fase 3. */
+@theme {
+  --color-bg: #ffffff;
+  --color-fg: #262626;
+  --color-fg-muted: #5c5c5c;
+  --color-line: #e6e6e6;
+}
+
+@theme inline {
+  --font-sans: var(--font-brand), ui-sans-serif, system-ui, sans-serif;
+}
+
+:root {
+  color-scheme: light;
+}
+
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--color-fg);
+    outline-offset: 2px;
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // Debe coincidir con el nombre del Worker en Cloudflare (Workers Builds lo exige).
+  "name": "dan-san-ecommerce",
+  // worker.ts envuelve el Worker de OpenNext y agrega el cron.
+  "main": "worker.ts",
+  "compatibility_date": "2026-10-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  // Cada 2 min → POST /api/cron/tick (vencer reservas y despachar outbox desde la Fase 10).
+  "triggers": { "crons": ["*/2 * * * *"] },
+  "observability": { "enabled": true },
+  // Solo caché. Sin "remote": en local, wrangler simula el bucket y nunca toca el real.
+  "r2_buckets": [{ "binding": "NEXT_INC_CACHE_R2_BUCKET", "bucket_name": "dan-san-cache" }],
+  // Un deploy no borra las variables configuradas en el dashboard.
+  "keep_vars": true,
+  // El Worker se llama a sí mismo para revalidar páginas en segundo plano.
+  "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "dan-san-ecommerce" }],
+  "durable_objects": {
+    "bindings": [
+      { "name": "NEXT_CACHE_DO_QUEUE", "class_name": "DOQueueHandler" },
+      { "name": "NEXT_TAG_CACHE_DO_SHARDED", "class_name": "DOShardedTagCache" }
+    ]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["DOQueueHandler", "DOShardedTagCache"] }]
+}
