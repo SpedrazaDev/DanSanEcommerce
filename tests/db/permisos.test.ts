@@ -66,6 +66,35 @@ describe("revisión de todo el esquema", () => {
     expect(functions.map((f) => f.name)).toEqual(PUBLIC_FUNCTIONS[role])
   })
 
+  it("el servidor ejecuta las operaciones, no sus piezas internas", async () => {
+    const functions = await db.rows<{ name: string }>(
+      "select proname::text as name from pg_proc where pronamespace = 'public'::regnamespace and has_function_privilege('service_role', oid, 'EXECUTE') order by 1",
+    )
+    expect(functions.map((f) => f.name)).toEqual([
+      "adjust_inventory",
+      "advance_fulfillment",
+      "approve_sinpe",
+      "attach_receipt",
+      "create_order",
+      "expire_orders",
+      "is_admin",
+      "is_category_visible",
+      "refund_order",
+      "release_order",
+      "resolve_category_path",
+      "settle_card_payment",
+    ])
+  })
+
+  it("el servidor no escribe pedidos ni movimientos por su cuenta", async () => {
+    const writable = await db.rows<{ name: string }>(
+      `select c.relname as name from pg_class c
+       where c.relname in ('orders', 'order_items', 'order_item_allocations', 'inventory_movements')
+         and (has_any_column_privilege('service_role', c.oid, 'INSERT,UPDATE') or has_table_privilege('service_role', c.oid, 'DELETE,TRUNCATE'))`,
+    )
+    expect(writable).toEqual([])
+  })
+
   it("lo que se cree después nace cerrado", async () => {
     await db.rows("create table public.nueva (id int)")
     await db.rows("create function public.nueva_fn() returns int language sql as 'select 1'")

@@ -1,7 +1,7 @@
 import { Client } from "pg"
 import { afterAll, beforeAll, beforeEach, afterEach, expect } from "vitest"
 
-const DB_URL = process.env.TEST_DB_URL ?? "postgresql://postgres:postgres@127.0.0.1:54322/postgres"
+export const DB_URL = process.env.TEST_DB_URL ?? "postgresql://postgres:postgres@127.0.0.1:54322/postgres"
 // Las pruebas escriben: nunca contra una base que no sea local.
 if (!["127.0.0.1", "localhost"].includes(new URL(DB_URL).hostname)) throw new Error("test:db solo corre contra una base local")
 
@@ -68,3 +68,40 @@ export async function addProduct(db: Db, slug: string, { isSet = false, variant 
   if (variant) await db.rows("insert into product_variants (product_id, sku, price) values ($1, $2, 1000)", [id, slug])
   return id
 }
+
+/** Pedido mínimo válido. `items`: [variantId, cantidad, descuento?]. */
+export const orderInput = (items: [string, number, number?][], total: number, extra: Record<string, unknown> = {}) => ({
+  idempotency_key: crypto.randomUUID(),
+  payment_method: "onvo_pay",
+  items: items.map(([variant_id, quantity, discount_amount = 0]) => ({ variant_id, quantity, discount_amount })),
+  shipping_cost: 2500,
+  expected_total: total + 2500,
+  customer_name: "Clienta de Prueba",
+  customer_email: "clienta@example.com",
+  customer_phone: "8888-0000",
+  province: "San José",
+  canton: "Central",
+  district: "Carmen",
+  address_line: "100 m norte del parque",
+  shipping_method: "correos",
+  delivery_estimate: "3 a 5 días hábiles",
+  terms_version: "2027-01",
+  ...extra,
+})
+
+export type OrderResult = {
+  order_id: string
+  code: string
+  status: string
+  total: number
+  reservation_expires_at: string | null
+  changed: boolean
+  result?: string
+  products: { slug: string; sold_out: boolean }[]
+}
+
+/** Variantes cuyo stock no coincide con la suma de sus movimientos. Siempre vacío. */
+export const STOCK_MISMATCH = `
+  select v.sku from product_variants v left join inventory_movements m on m.variant_id = v.id
+  group by v.id
+  having v.available_quantity <> coalesce(sum(m.delta_available), 0) or v.reserved_quantity <> coalesce(sum(m.delta_reserved), 0)`

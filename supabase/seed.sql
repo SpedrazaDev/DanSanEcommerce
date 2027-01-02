@@ -26,24 +26,30 @@ insert into public.products (name, slug, product_type, is_set, is_featured, desc
   ('Sandalia Nora', 'sandalia-nora', 'zapato', false, false, 'Sandalia de tacón bajo.', '{"horma": "Horma fiel"}'),
   ('Anillo en preparación', 'anillo-en-preparacion', 'joyeria', false, false, '', '{}');
 
-insert into public.product_variants (product_id, sku, options, label, price, compare_at_price, available_quantity, position)
-select p.id, v.sku, v.options::jsonb, v.label, v.price, v.compare_at, v.stock, v.position
+insert into public.product_variants (product_id, sku, options, label, price, compare_at_price, position)
+select p.id, v.sku, v.options::jsonb, v.label, v.price, v.compare_at, v.position
 from (values
-  ('dije-corazon-plata-925', 'DIJ-COR', '{}', 'Única', 18500, null, 3, 0),
-  ('cadena-veneciana-plata-925', 'CAD-VEN-40', '{"largo": "40 cm"}', '40 cm', 14500, null, 4, 0),
-  ('cadena-veneciana-plata-925', 'CAD-VEN-45', '{"largo": "45 cm"}', '45 cm', 15500, null, 2, 1),
-  ('cadena-veneciana-plata-925', 'CAD-VEN-50', '{"largo": "50 cm"}', '50 cm', 16500, null, 0, 2),
-  ('aretes-esmeralda-natural', 'ARE-ESM', '{}', 'Única', 145000, null, 1, 0),
-  ('argollas-lisas', 'ARE-ARG', '{}', 'Única', 9500, 12000, 6, 0),
-  ('set-corazon-con-cadena', 'SET-COR-45', '{}', 'Única', 31000, 34000, 0, 0),
-  ('bolso-bandolera-lia', 'BOL-LIA-NEG', '{"color": "Negro"}', 'Negro', 42000, null, 2, 0),
-  ('bolso-bandolera-lia', 'BOL-LIA-GRI', '{"color": "Gris"}', 'Gris', 42000, null, 1, 1),
-  ('sandalia-nora', 'ZAP-NOR-36', '{"talla": "36"}', '36', 36500, null, 1, 0),
-  ('sandalia-nora', 'ZAP-NOR-37', '{"talla": "37"}', '37', 36500, null, 2, 1),
-  ('sandalia-nora', 'ZAP-NOR-38', '{"talla": "38"}', '38', 36500, null, 0, 2),
-  ('anillo-en-preparacion', 'ANI-PRE', '{"talla": "7"}', '7', 22000, null, 1, 0)
-) as v (slug, sku, options, label, price, compare_at, stock, position)
+  ('dije-corazon-plata-925', 'DIJ-COR', '{}', 'Única', 18500, null, 0),
+  ('cadena-veneciana-plata-925', 'CAD-VEN-40', '{"largo": "40 cm"}', '40 cm', 14500, null, 0),
+  ('cadena-veneciana-plata-925', 'CAD-VEN-45', '{"largo": "45 cm"}', '45 cm', 15500, null, 1),
+  ('cadena-veneciana-plata-925', 'CAD-VEN-50', '{"largo": "50 cm"}', '50 cm', 16500, null, 2),
+  ('aretes-esmeralda-natural', 'ARE-ESM', '{}', 'Única', 145000, null, 0),
+  ('argollas-lisas', 'ARE-ARG', '{}', 'Única', 9500, 12000, 0),
+  ('set-corazon-con-cadena', 'SET-COR-45', '{}', 'Única', 31000, 34000, 0),
+  ('bolso-bandolera-lia', 'BOL-LIA-NEG', '{"color": "Negro"}', 'Negro', 42000, null, 0),
+  ('bolso-bandolera-lia', 'BOL-LIA-GRI', '{"color": "Gris"}', 'Gris', 42000, null, 1),
+  ('sandalia-nora', 'ZAP-NOR-36', '{"talla": "36"}', '36', 36500, null, 0),
+  ('sandalia-nora', 'ZAP-NOR-37', '{"talla": "37"}', '37', 36500, null, 1),
+  ('sandalia-nora', 'ZAP-NOR-38', '{"talla": "38"}', '38', 36500, null, 2),
+  ('anillo-en-preparacion', 'ANI-PRE', '{"talla": "7"}', '7', 22000, null, 0)
+) as v (slug, sku, options, label, price, compare_at, position)
 join public.products p on p.slug = v.slug;
+
+-- El stock entra por la misma vía que en producción: así sus movimientos cuadran.
+select public.adjust_inventory(v.id, s.stock, 'admin_adjust', 'seed', 'Inventario inicial')
+from (values ('DIJ-COR', 3), ('CAD-VEN-40', 4), ('CAD-VEN-45', 2), ('ARE-ESM', 1), ('ARE-ARG', 6), ('BOL-LIA-NEG', 2), ('BOL-LIA-GRI', 1), ('ZAP-NOR-36', 1), ('ZAP-NOR-37', 2), ('ANI-PRE', 1))
+  as s (sku, stock)
+join public.product_variants v on v.sku = s.sku;
 
 insert into public.set_components (set_variant_id, component_variant_id, position)
 select s.id, c.id, c.position
