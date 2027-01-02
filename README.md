@@ -25,6 +25,9 @@ npm run dev
 | `npm run test:e2e` | Playwright sobre el build (la primera vez: `npx playwright install chromium`) |
 | `npm run preview` | Build y Worker local en el runtime real (necesita `.dev.vars`) |
 | `npm run smoke -- <url>` | Revisa códigos HTTP, SEO y cabeceras de un sitio levantado |
+| `npm run db:start` / `db:stop` | Enciende o apaga Supabase local (necesita Docker Desktop abierto) |
+| `npm run db:reset` | Recrea la base **local** con las migraciones y los datos de prueba |
+| `npm run test:db` | Pruebas de la base y de sus permisos |
 | `npm run brand:assets` | Regenera logo, íconos e imagen social |
 
 `main` publica en producción por Cloudflare Workers Builds. No se despliega desde la PC.

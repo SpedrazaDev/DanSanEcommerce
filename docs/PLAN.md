@@ -232,8 +232,9 @@ Extras según la fase: `npx supabase start`, `npm run db:reset`, `npm run test:d
 ### Fase 0 — Fundaciones, CI/CD y base SEO
 - **Cubre:** stack, §2.3 (marca), §12.4 (caché), §14 (cabeceras), base de §3.6 (SEO).
 - **0A, en tu PC (no necesita repo, dominio ni cuentas):** `git init`; proyecto Next con TypeScript estricto; ESLint (`eslint .`, ya no existe `next lint`); Vitest y Playwright; `wrangler.jsonc`, `open-next.config.ts` y `worker.ts` adaptados de PDL; `lib/env.ts` con Zod; `CLAUDE.md`; logo en `public/brand/` con íconos e imagen social; portada "Próximamente"; `lib/seo/{metadata,structured-data}.ts`, `lib/site.ts`, `app/sitemap.ts`, `app/robots.ts` y `llms.txt` adaptados de PDL; scripts `check`, `ci:build` y `smoke`.
-- **Estado al 29-dic-2026:** 0A terminada y probada en el Worker local (`npm run preview`): caché, cron, 404 y `noindex` correctos. `/dev/cache-spike` ya existe y hay que repetir la prueba en `workers.dev` con `npm run spike:cache -- <url>`. Versiones fijadas: TypeScript 6.0 y ESLint 9, porque `eslint-config-next` 16.5 todavía no admite TypeScript 7 ni sus plugins ESLint 10.
-- **Para la 0B:** el Worker debe llamarse `dan-san-ecommerce` y el bucket R2 `dan-san-cache`. Variables de build: `NEXT_PUBLIC_SITE_URL` (sin ella el build se corta a propósito), `NEXT_PUBLIC_STORE_MODE`. Variables del Worker: esas dos más `CRON_SECRET` y `CACHE_SPIKE_KEY` como secretos.
+- **Estado al 29-dic-2026:** 0A terminada y probada en el Worker local (`npm run preview`): caché, cron, 404 y `noindex` correctos. Versiones fijadas: TypeScript 6.0 y ESLint 9, porque `eslint-config-next` 16.5 todavía no admite TypeScript 7 ni sus plugins ESLint 10.
+- **Para la 0B:** el Worker debe llamarse `dan-san-ecommerce` y el bucket R2 `dan-san-cache`. Variables de build: `NEXT_PUBLIC_SITE_URL` (sin ella el build se corta a propósito), `NEXT_PUBLIC_STORE_MODE`. Variables del Worker: `NEXT_PUBLIC_SITE_URL` y `CRON_SECRET` (secreto).
+- **Estado al 2-ene-2027:** publicado en `https://dan-san-ecommerce.b-mendez-1.workers.dev` con smoke y e2e correctos. Verificado ahí: `updateTag` y `revalidateTag(tag,{expire:0})` muestran el dato nuevo en la primera visita (**R1 resuelto**), un `push` con una prueba rota no se publica y uno correcto sale en poco más de un minuto. `/dev/cache-spike` ya se borró. El cron corre cada 2 minutos con resultado `ok`. **Fase 0 cerrada.**
 - **0B, cuando exista el repo:** primer `push`, conexión con Workers Builds, variables, bucket R2 y Durable Objects; ruta temporal `/dev/cache-spike`, que se borra al cerrar la fase.
 - **Variables:** `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_STORE_MODE`, `CRON_SECRET`, `NODE_VERSION` (build).
 - **Invariantes:** `lib/cache/tags.ts` es el único lugar que nombra tags; `revalidateTag` siempre con dos argumentos; bucket R2 de desarrollo separado del real; cabeceras y CSP desde el inicio; fuera del dominio final, `X-Robots-Tag: noindex`.
@@ -241,12 +242,18 @@ Extras según la fase: `npx supabase start`, `npm run db:reset`, `npm run test:d
 - **Verificación extra:** `npm run preview`, `npm run smoke -- <url>`
 
 ### Fase 1 — Esquema de catálogo y RLS
+- **Estado al 2-ene-2027:** construida y probada en local (rama `fase-1-catalogo`). Cambios respecto a lo escrito abajo:
+  - La redirección guarda la categoría destino (`redirect_to_id`) y no su texto: renombrarla no la rompe.
+  - Nadie escribe desde el navegador, tampoco un administrador. El panel escribe desde el servidor con `service_role`, que no tiene permiso sobre las columnas de stock.
+  - El precio vive solo en la variante. Las piezas de un set se eligen por variante.
+  - La disponibilidad pública, también la de los sets, se lee solo en `variant_availability`.
+  - Una categoría visible no puede quedar bajo una oculta.
 - **Cubre:** §3.3, §3.5–3.7, §4.2, §14 (RLS), §15.4 (`tax_regime`).
 - **Entregables:** migraciones de `categories`, `products`, `product_variants` (con `available_quantity` y `reserved_quantity`), `product_categories`, `collections`, `product_media`, `product_relations`, `set_components`, `store_settings` y `admin_users`; función `is_admin()`; `resolve_category_path(path)`; vista `variant_availability`; seed con joyería, bolsos, zapatos y un set. La línea principal se llama **Joyería**, en general; **Plata 925 es una subcategoría** (`/joyeria/plata-925`), junto a aretes, dijes, cadenas y sets. Un mismo producto puede estar en varias.
 - **Invariantes y bordes:**
   - Máximo 3 niveles, sin ciclos; `full_path` único mantenido por trigger; `DELETE` de categorías bloqueado.
   - Slugs reservados: `producto`, `carrito`, `checkout`, `pedido`, `admin`, `api`, `buscar`, `ofertas`, `legal`, `reclamos`, `feeds`, `img`, `dev`.
-  - `redirect_to_slug` obligatorio si `status='redirected'`; se rechazan ciclos.
+  - `redirect_to_id` obligatorio si `status='redirected'`; se rechazan ciclos.
   - Un solo `is_primary = true` por producto (índice único parcial).
   - Slug de producto inmutable después de publicarse (trigger).
   - Dinero en colones enteros. `CHECK >= 0` en ambas cantidades.
@@ -255,6 +262,7 @@ Extras según la fase: `npx supabase start`, `npm run db:reset`, `npm run test:d
 - **Verificación extra:** `npx supabase start`, `npm run db:reset`, `npm run test:db`
 
 ### Fase 2 — Pedidos e inventario transaccional
+- **Heredado de la Fase 1:** las RPC van con `security definer`, porque `service_role` no puede tocar el stock directamente. El stock de `supabase/seed.sql` se escribe sin movimientos: pasarlo a `adjust_inventory` para que la suma cuadre.
 - **Cubre:** §8 (snapshots), §9.4, §13 completa.
 - **Tablas:** `orders`, `order_items`, `order_item_allocations`, `inventory_movements`, `webhook_events`, `promotions`, `outbox`.
 - **RPC** (`search_path=''`, ejecutables solo por `service_role`): `create_order`, `attach_receipt`, `approve_sinpe`, `settle_card_payment`, `release_order`, `expire_orders`, `adjust_inventory`, `advance_fulfillment`, `refund_order`.
@@ -431,6 +439,7 @@ Extras según la fase: `npx supabase start`, `npm run db:reset`, `npm run test:d
 - Precios, descuentos y envío se calculan en servidor. Colones enteros; ×100 solo en el adaptador de ONVO.
 - Régimen Simplificado: nunca mostrar ni desglosar IVA al cliente. `customer_id_number` siempre TEXT.
 - RLS en toda tabla nueva, con prueba. `service_role` solo en archivos con `server-only`.
+- Toda tabla o función nueva nace sin permisos: su migración lleva los `GRANT` explícitos y `tests/db/permisos.test.ts` se actualiza. La disponibilidad se lee solo en `variant_availability`.
 - `requireAdmin()` en cada acción y ruta del panel.
 - Toda página pública nueva lleva título, descripción, canonical, JSON-LD, sitemap y un solo H1. Fuera del dominio final, `noindex`.
 - `/producto/[slug]` es inmutable. Las categorías no se borran: se cambia `status`.
