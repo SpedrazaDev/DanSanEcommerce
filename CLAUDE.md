@@ -12,6 +12,7 @@
 - Precios, descuentos y envío se calculan en servidor. Colones enteros; ×100 solo en el adaptador de ONVO.
 - Régimen Simplificado: nunca mostrar ni desglosar IVA al cliente. `customer_id_number` siempre TEXT.
 - RLS en toda tabla nueva, con prueba. `service_role` solo en archivos con `server-only`.
+- Toda tabla o función nueva nace sin permisos: su migración lleva los `GRANT` explícitos y `tests/db/permisos.test.ts` se actualiza. La disponibilidad se lee solo en `variant_availability`.
 - `requireAdmin()` en cada acción y ruta del panel.
 - Toda página pública nueva lleva título, descripción, canonical, JSON-LD, sitemap y un solo H1. Fuera del dominio final, `noindex`.
 - `/producto/[slug]` es inmutable. Las categorías no se borran: se cambia `status`.
