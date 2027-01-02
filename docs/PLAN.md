@@ -262,7 +262,15 @@ Extras según la fase: `npx supabase start`, `npm run db:reset`, `npm run test:d
 - **Verificación extra:** `npx supabase start`, `npm run db:reset`, `npm run test:db`
 
 ### Fase 2 — Pedidos e inventario transaccional
-- **Heredado de la Fase 1:** las RPC van con `security definer`, porque `service_role` no puede tocar el stock directamente. El stock de `supabase/seed.sql` se escribe sin movimientos: pasarlo a `adjust_inventory` para que la suma cuadre.
+- **Estado al 1-ene-2027:** construida y probada en local (rama `fase-2-pedidos-inventario`). Para las fases que la usan:
+  - **Total:** la base lee los precios con las piezas bloqueadas y los compara con `expected_total`. Si no coinciden, responde `total_changed` y no reserva. El descuento por línea y el envío los calcula el servidor (Fase 9).
+  - **Plazos:** tarjeta 20 min, SINPE 120 min; se cambian en `store_settings`.
+  - **Rechazo de tarjeta:** no libera las piezas; se puede reintentar hasta que venza.
+  - **Cron (Fases 10 y 11):** `expire_orders()` omite los pedidos con `payment_id`. Primero se cancela el cobro en ONVO y después se piden por id.
+  - **Pagos tardíos, duplicados o de otro monto:** no mueven stock. Quedan en `review_reason` y avisan con `push_payment_review`; el panel debe mostrarlos (Fase 14).
+  - **Uso de promociones:** se cuenta desde los pedidos vigentes, así un pedido vencido o cancelado devuelve su uso.
+  - **Nada se escribe por fuera:** `service_role` solo lee pedidos, líneas y movimientos; todo cambio pasa por una RPC.
+  - Una RPC que modifica y luego lee debe hacerlo en dos instrucciones: anidada devuelve el estado anterior.
 - **Cubre:** §8 (snapshots), §9.4, §13 completa.
 - **Tablas:** `orders`, `order_items`, `order_item_allocations`, `inventory_movements`, `webhook_events`, `promotions`, `outbox`.
 - **RPC** (`search_path=''`, ejecutables solo por `service_role`): `create_order`, `attach_receipt`, `approve_sinpe`, `settle_card_payment`, `release_order`, `expire_orders`, `adjust_inventory`, `advance_fulfillment`, `refund_order`.
